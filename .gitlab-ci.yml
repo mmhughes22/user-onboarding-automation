@@ -1,0 +1,197 @@
+---
+stages:
+  - validate
+  - provision-identity
+  - assign-groups
+  - provision-workspace
+  - notify
+
+# ── Input definitions ─────────────────────────────────────────────────────────
+# Trigger this pipeline manually via GitLab UI: CI/CD → Pipelines → Run pipeline
+# All boolean fields accept "true" or "false" (string).
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"     # future: webhook/integration trigger
+
+variables:
+  # ── User identity ────────────────────────────────────────────────────────
+  USER_FIRST_NAME:
+    value: ""
+    description: "User's first name"
+  USER_LAST_NAME:
+    value: ""
+    description: "User's last name"
+  USER_EMAIL:
+    value: ""
+    description: "User's email address. Used as IAM/IDC username; IdM username is derived from the local part."
+
+  # ── AD ───────────────────────────────────────────────────────────────────
+  AD_USERNAME:
+    value: ""
+    description: "Active Directory sAMAccountName (e.g. j.smith). Required when CREATE_AD_USER is true."
+  CREATE_AD_USER:
+    value: "false"
+    description: "Create an Active Directory user account."
+
+  # ── AWS IAM ──────────────────────────────────────────────────────────────
+  CREATE_IAM_USER:
+    value: "false"
+    description: "Create an AWS IAM user with console access."
+  IAM_GROUPS:
+    value: ""
+    description: "Comma-separated IAM group names to add the user to. Optional."
+
+  # ── AWS Identity Center ───────────────────────────────────────────────────
+  CREATE_IDC_USER:
+    value: "false"
+    description: "Create an AWS Identity Center (SSO) user."
+  IDC_PERMISSION_SETS:
+    value: ""
+    description: "Comma-separated IDC permission set names to assign. Optional."
+
+  # ── RedHat IdM ────────────────────────────────────────────────────────────
+  CREATE_IDM_USER:
+    value: "false"
+    description: "Create a RedHat IdM (FreeIPA) user."
+  IDM_GROUPS:
+    value: ""
+    description: "Comma-separated IdM group names to add the user to. Optional."
+
+  # ── Amazon WorkSpaces ─────────────────────────────────────────────────────
+  PROVISION_WORKSPACE:
+    value: "false"
+    description: "Provision an Amazon WorkSpace for the user. Requires CREATE_AD_USER to also be true."
+
+# ── Default job settings ──────────────────────────────────────────────────────
+default:
+  image: python:3.12-slim
+  before_script:
+    - pip install --quiet boto3 ldap3 python-freeipa requests
+
+# ── Stage: validate ───────────────────────────────────────────────────────────
+validate-inputs:
+  stage: validate
+  script:
+    - python scripts/validate.py
+  rules:
+    - when: always
+
+# ── Stage: provision-identity ─────────────────────────────────────────────────
+create-iam-user:
+  stage: provision-identity
+  script:
+    - python scripts/aws_iam.py
+  rules:
+    - if: $CREATE_IAM_USER == "true"
+  artifacts:
+    reports: {}
+    paths:
+      - artifacts/iam_result.json
+    when: always
+    expire_in: 1 hour
+
+create-idc-user:
+  stage: provision-identity
+  script:
+    - python scripts/aws_idc.py
+  rules:
+    - if: $CREATE_IDC_USER == "true"
+  artifacts:
+    paths:
+      - artifacts/idc_result.json
+    when: always
+    expire_in: 1 hour
+
+create-ad-user:
+  stage: provision-identity
+  script:
+    - python scripts/ad_user.py
+  rules:
+    - if: $CREATE_AD_USER == "true"
+  artifacts:
+    paths:
+      - artifacts/ad_result.json
+    when: always
+    expire_in: 1 hour
+
+create-idm-user:
+  stage: provision-identity
+  script:
+    - python scripts/idm_user.py
+  rules:
+    - if: $CREATE_IDM_USER == "true"
+  artifacts:
+    paths:
+      - artifacts/idm_result.json
+    when: always
+    expire_in: 1 hour
+
+# ── Stage: assign-groups ──────────────────────────────────────────────────────
+assign-iam-groups:
+  stage: assign-groups
+  script:
+    - python scripts/aws_iam.py --assign-groups
+  rules:
+    - if: $CREATE_IAM_USER == "true" && $IAM_GROUPS != ""
+  needs:
+    - create-iam-user
+
+assign-idc-permission-sets:
+  stage: assign-groups
+  script:
+    - python scripts/aws_idc.py --assign-permission-sets
+  rules:
+    - if: $CREATE_IDC_USER == "true" && $IDC_PERMISSION_SETS != ""
+  needs:
+    - create-idc-user
+
+assign-idm-groups:
+  stage: assign-groups
+  script:
+    - python scripts/idm_user.py --assign-groups
+  rules:
+    - if: $CREATE_IDM_USER == "true" && $IDM_GROUPS != ""
+  needs:
+    - create-idm-user
+
+# ── Stage: provision-workspace ────────────────────────────────────────────────
+provision-workspace:
+  stage: provision-workspace
+  script:
+    - python scripts/workspaces.py
+  rules:
+    - if: $PROVISION_WORKSPACE == "true"
+  needs:
+    - create-ad-user
+  artifacts:
+    paths:
+      - artifacts/workspace_result.json
+    when: always
+    expire_in: 1 hour
+
+# ── Stage: notify ─────────────────────────────────────────────────────────────
+send-notifications:
+  stage: notify
+  script:
+    - python scripts/notify.py
+  rules:
+    - when: always
+  needs:
+    - job: create-iam-user
+      optional: true
+      artifacts: true
+    - job: create-idc-user
+      optional: true
+      artifacts: true
+    - job: create-ad-user
+      optional: true
+      artifacts: true
+    - job: create-idm-user
+      optional: true
+      artifacts: true
+    - job: provision-workspace
+      optional: true
+      artifacts: true
+  when: always
