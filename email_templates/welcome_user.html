@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome to the Team</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+    .wrapper { max-width: 640px; margin: 32px auto; background: #ffffff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    .header { background: #1a2b4a; color: #ffffff; padding: 28px 32px; }
+    .header h1 { margin: 0; font-size: 22px; }
+    .header p { margin: 6px 0 0; font-size: 14px; opacity: .8; }
+    .body { padding: 28px 32px; color: #333333; }
+    .body p { line-height: 1.6; }
+    .section { margin: 24px 0; border: 1px solid #e0e0e0; border-radius: 4px; overflow: hidden; }
+    .section-header { background: #f0f4fa; padding: 10px 16px; font-weight: bold; font-size: 13px; color: #1a2b4a; border-bottom: 1px solid #e0e0e0; }
+    .section-body { padding: 14px 16px; font-size: 14px; }
+    .section-body table { width: 100%; border-collapse: collapse; }
+    .section-body td { padding: 5px 0; vertical-align: top; }
+    .section-body td:first-child { width: 160px; color: #666666; }
+    .cred { font-family: monospace; background: #f6f6f6; padding: 2px 6px; border-radius: 3px; font-size: 13px; }
+    .note { background: #fff8e1; border-left: 4px solid #f9a825; padding: 10px 14px; font-size: 13px; color: #555; margin-top: 8px; border-radius: 0 4px 4px 0; }
+    .footer { background: #f4f4f4; padding: 16px 32px; font-size: 12px; color: #999999; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header">
+      <h1>Welcome, $FIRST_NAME!</h1>
+      <p>Your team accounts have been provisioned and are ready to use.</p>
+    </div>
+    <div class="body">
+      <p>Hi $FIRST_NAME $LAST_NAME,</p>
+      <p>
+        Your accounts have been set up across the systems listed below. Please read each section carefully —
+        some accounts require you to change your password on first login.
+      </p>
+      <p>
+        If you have any trouble logging in, contact your team admin.
+      </p>
+
+      <!-- AWS IAM -->
+      <!-- Rendered only when IAM_ENABLED == true -->
+      <div class="section" style="${IAM_ENABLED != 'true' and 'display:none' or ''}">
+        <div class="section-header">AWS IAM — Console Access</div>
+        <div class="section-body">
+          <table>
+            <tr><td>Username</td><td><span class="cred">$IAM_USERNAME</span></td></tr>
+            <tr><td>Temporary Password</td><td><span class="cred">$IAM_PASSWORD</span></td></tr>
+          </table>
+          <div class="note">
+            You will be required to set a new password on your first login to the AWS Console.
+          </div>
+        </div>
+      </div>
+
+      <!-- AWS Identity Center -->
+      <div class="section" style="${IDC_ENABLED != 'true' and 'display:none' or ''}">
+        <div class="section-header">AWS Identity Center (SSO)</div>
+        <div class="section-body">
+          <table>
+            <tr><td>Username</td><td><span class="cred">$IDC_USERNAME</span></td></tr>
+          </table>
+          <div class="note">
+            Your Identity Center account has been created and permission sets assigned.
+            Sign in via your organization's SSO portal. Contact your admin for the portal URL
+            and to set your initial password through the SSO interface.
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Directory -->
+      <div class="section" style="${AD_ENABLED != 'true' and 'display:none' or ''}">
+        <div class="section-header">Active Directory</div>
+        <div class="section-body">
+          <table>
+            <tr><td>Username</td><td><span class="cred">$AD_USERNAME</span></td></tr>
+            <tr><td>UPN</td><td><span class="cred">$AD_UPN</span></td></tr>
+            <tr><td>Backup Password</td><td><span class="cred">$AD_PASSWORD</span></td></tr>
+          </table>
+          <div class="note">
+            Your AD account is configured for PIV card authentication. The backup password above
+            is only needed if PIV login is unavailable. Store it somewhere secure.
+            This password does not expire and you will not be prompted to change it.
+          </div>
+        </div>
+      </div>
+
+      <!-- RedHat IdM -->
+      <div class="section" style="${IDM_ENABLED != 'true' and 'display:none' or ''}">
+        <div class="section-header">RedHat IdM (Linux)</div>
+        <div class="section-body">
+          <table>
+            <tr><td>Username</td><td><span class="cred">$IDM_USERNAME</span></td></tr>
+            <tr><td>Temporary Password</td><td><span class="cred">$IDM_PASSWORD</span></td></tr>
+          </table>
+          <div class="note">
+            You must change this password on your first login to any IdM-joined Linux host.
+            SSH to a host and run <span class="cred">passwd</span> or you will be prompted automatically.
+          </div>
+        </div>
+      </div>
+
+      <!-- Amazon WorkSpace -->
+      <div class="section" style="${WORKSPACE_ENABLED != 'true' and 'display:none' or ''}">
+        <div class="section-header">Amazon WorkSpace</div>
+        <div class="section-body">
+          <table>
+            <tr><td>Workspace ID</td><td><span class="cred">$WORKSPACE_ID</span></td></tr>
+            <tr><td>Login</td><td>Use your AD credentials (<span class="cred">$AD_UPN</span>)</td></tr>
+          </table>
+          <div class="note">
+            Your WorkSpace is being provisioned and will be available within 20–40 minutes.
+            Download the Amazon WorkSpaces client and enter your registration code to connect.
+            Contact your admin for the registration code if you don't have it.
+          </div>
+        </div>
+      </div>
+
+      <p style="margin-top: 28px;">Welcome aboard!</p>
+    </div>
+    <div class="footer">
+      This is an automated message from the team onboarding pipeline. Do not reply to this email.
+    </div>
+  </div>
+</body>
+</html>
